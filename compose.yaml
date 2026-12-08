@@ -1,0 +1,44 @@
+# 配信用ルーレットアプリの常駐用 (LAN内のみで使う)
+#
+#   mkdir -p data          # 初回だけ。先に作っておかないと root 所有で作られ、書き込めない
+#   docker compose up -d --build
+#
+# 設定は .env で変える (.env.example を参照)。
+# ルーターのポート開放はしないこと。インターネットに公開する前提の設定ではない。
+
+services:
+  roulette:
+    build: .
+    image: roulette-app:latest
+    restart: unless-stopped
+    # ./data の所有者と同じユーザーで動かす (Ubuntu の最初のユーザーは 1000)
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    ports:
+      # BIND_ADDR でバインド先を絞れる (例: ミニPCのLANアドレス)。既定は全インターフェース
+      - "${BIND_ADDR:-0.0.0.0}:${PORT:-8000}:8000"
+    environment:
+      SPIN_TIMEOUT_SEC: "${SPIN_TIMEOUT_SEC:-15}"
+      PERSIST_STATE: "${PERSIST_STATE:-1}"
+      ENABLE_DOCS: "${ENABLE_DOCS:-0}"
+      # 設定すると、書き込み系 API (抽選・設定・リセットなど) に管理トークンが必要になる
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/state', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

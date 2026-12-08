@@ -9,17 +9,29 @@ from fastapi import HTTPException
 from draw_config import (
     AUTO_FORCE_MAX_PER_DRAW,
     AUTO_FORCE_MEDIAN_GAP,
+    INITIAL_ORGANIZER,
 )
 from .models import DrawMode, DrawRecord, ResultTeam, RouletteResult, RouletteState
 
 # ── グローバル状態 ─────────────────────────────────────────────────────────────
 
+def _apply_initial_config(s: RouletteState) -> None:
+    """draw_config の初期値をステートに反映する。"""
+    name = INITIAL_ORGANIZER.strip()
+    if name:
+        s.organizers = [name]
+        s.selected_organizer_indices = [0]
+        s.organizer_mode = "single"
+
+
 state = RouletteState()
+_apply_initial_config(state)
 
 
 def reset_state() -> None:
     # router 側が import 済みの state を参照し続けるため、再代入せず中身を初期化する
     fresh = RouletteState()
+    _apply_initial_config(fresh)
     for field in RouletteState.model_fields:
         setattr(state, field, getattr(fresh, field))
 
@@ -307,8 +319,8 @@ def apply_draw_result(
         for player in selected
         if player in selection_reasons
     }
-    key = compute_matchup_key(result)
-    state.pair_counts[key] = state.pair_counts.get(key, 0) + 1
+    for key in compute_team_pair_keys(result):
+        state.pair_counts[key] = state.pair_counts.get(key, 0) + 1
     state.result = result
     state.round_id = str(uuid.uuid4())
     state.phase = "spinning"
@@ -325,10 +337,13 @@ def apply_draw_result(
     )
 
 
-def compute_matchup_key(result: RouletteResult) -> str:
-    """チーム構成をチーム順不問・選手順不問のキーに変換する。"""
-    team_keys = sorted("|".join(sorted(team.players)) for team in result.teams)
-    return "||".join(team_keys)
+def compute_team_pair_keys(result: RouletteResult) -> List[str]:
+    """各チームの同チーム組み合わせキーを返す（2名以上のチームのみ）。選手順不問。"""
+    return [
+        "|".join(sorted(team.players))
+        for team in result.teams
+        if len(team.players) >= 2
+    ]
 
 
 def delete_history_record(round_id: str) -> bool:
@@ -357,8 +372,8 @@ def delete_history_record(round_id: str) -> bool:
 
     new_pair_counts: Dict[str, int] = {}
     for rec in remaining:
-        k = compute_matchup_key(rec.result)
-        new_pair_counts[k] = new_pair_counts.get(k, 0) + 1
+        for k in compute_team_pair_keys(rec.result):
+            new_pair_counts[k] = new_pair_counts.get(k, 0) + 1
     state.pair_counts = new_pair_counts
 
     def alive(names: List[str]) -> List[str]:

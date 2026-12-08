@@ -1,0 +1,19 @@
+# Pinned dependencies for the FastAPI backend.
+# Keep this file ASCII-only: pip on Windows reads it with the system code page.
+# To update: upgrade in a venv, test, then copy the versions from `pip freeze`.
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anyio==4.12.1
+click==8.3.1
+colorama==0.4.6; platform_system == "Windows"
+fastapi==0.128.0
+h11==0.16.0
+idna==3.11
+pydantic==2.12.5
+pydantic_core==2.41.5
+starlette==0.50.0
+typing-inspection==0.4.2
+typing_extensions==4.15.0
+uvicorn==0.40.0
+websockets==16.0
+wsproto==1.3.2

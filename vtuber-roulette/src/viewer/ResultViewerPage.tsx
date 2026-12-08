@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { notifyPresentationComplete } from "../api/client";
+import { useStateSocket } from "../hooks/useStateSocket";
 import { RouletteState } from "../types";
 import { getDisplayTeams } from "../utils/resultDisplay";
 import "./roulette.css";
@@ -15,14 +16,9 @@ export const ResultViewerPage = () => {
   const completedRoundIdRef = useRef<string | null>(null);
   const intervalRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const ws = new WebSocket("ws://127.0.0.1:8000/ws");
-    ws.onmessage = (e) => {
-      const incoming = JSON.parse(e.data) as RouletteState;
-      setServerState(incoming);
-    };
-    return () => ws.close();
-  }, []);
+  // 切断中は最後に受け取った状態をそのまま表示し続ける (OBS にエラー表示を出さない)。
+  // 再接続するとサーバーが最新の状態を送ってくるので、それで表示が追いつく。
+  useStateSocket({ onState: setServerState });
 
   useEffect(() => {
     return () => {
@@ -52,7 +48,8 @@ export const ResultViewerPage = () => {
         setAnimating(false);
         if (completedRoundIdRef.current !== roundId) {
           completedRoundIdRef.current = roundId;
-          notifyPresentationComplete(roundId);
+          // 通知に失敗しても画面は変えない (サーバー側の自動解除で result に進む)
+          notifyPresentationComplete(roundId).catch(() => {});
         }
         return;
       }

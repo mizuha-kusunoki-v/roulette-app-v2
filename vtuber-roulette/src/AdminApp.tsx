@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { fetchState, resetState } from "./api/client";
+import { useStateSocket } from "./hooks/useStateSocket";
 import { RouletteResult, RouletteState } from "./types";
+import { AdminTokenPanel } from "./components/AdminTokenPanel";
 import { DrawSettings } from "./components/DrawSettings";
+import { DuplicatePairs } from "./components/DuplicatePairs";
 import { HistoryList } from "./components/HistoryList";
 import { MatchInfo } from "./components/MatchInfo";
 import { OrganizerSettings } from "./components/OrganizerSettings";
@@ -20,25 +23,28 @@ const AdminApp = () => {
   };
 
   useEffect(() => {
-    reload();
+    // サーバーが落ちていても、WebSocket の再接続で状態が届くので、ここでは失敗を無視する
+    reload().catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const ws = new WebSocket("ws://127.0.0.1:8000/ws");
-
-    ws.onmessage = (e) => {
-      const incoming = JSON.parse(e.data) as RouletteState;
+  const connected = useStateSocket({
+    onState: (incoming) => {
       setState(incoming);
       setResult(incoming.result);
-    };
-
-    return () => ws.close();
-  }, []);
+    },
+    onReconnect: () => {
+      reload().catch(() => {});
+    },
+  });
 
   const handleReset = async () => {
     if (state?.phase === "spinning") return;
-    await resetState();
-    await reload();
+    try {
+      await resetState();
+      await reload();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "リセットに失敗しました。");
+    }
   };
 
   const isLocked = state?.phase === "spinning";
@@ -48,6 +54,10 @@ const AdminApp = () => {
   return (
     <div>
       <h1>Roulette Admin</h1>
+      {!connected && (
+        <p style={{ color: "#c00" }}>サーバーとの接続が切れています。再接続しています…</p>
+      )}
+      <AdminTokenPanel />
 
       <OrganizerSettings
         organizerMode={state.organizer_mode}
@@ -94,6 +104,8 @@ const AdminApp = () => {
         selectedOrganizerIndices={state.selected_organizer_indices}
       />
       <MatchInfo state={state} />
+
+      <DuplicatePairs pairCounts={state.pair_counts} />
 
       <HistoryList history={state.history} disabled={isLocked} onUpdated={reload} />
     </div>
