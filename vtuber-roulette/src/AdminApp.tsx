@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchState, resetState } from "./api/client";
 import { useStateSocket } from "./hooks/useStateSocket";
 import { RouletteResult, RouletteState } from "./types";
+import { AdminTokenPanel } from "./components/AdminTokenPanel";
 import { DrawSettings } from "./components/DrawSettings";
 import { DuplicatePairs } from "./components/DuplicatePairs";
 import { HistoryList } from "./components/HistoryList";
@@ -38,8 +39,12 @@ const AdminApp = () => {
 
   const handleReset = async () => {
     if (state?.phase === "spinning") return;
-    await resetState();
-    await reload();
+    try {
+      await resetState();
+      await reload();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "リセットに失敗しました。");
+    }
   };
 
   const isLocked = state?.phase === "spinning";
@@ -52,6 +57,7 @@ const AdminApp = () => {
       {!connected && (
         <p style={{ color: "#c00" }}>サーバーとの接続が切れています。再接続しています…</p>
       )}
+      <AdminTokenPanel />
 
       <OrganizerSettings
         organizerMode={state.organizer_mode}

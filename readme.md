@@ -49,6 +49,7 @@ roulette-app_new/
 │   ├── main.py              # アプリエントリーポイント
 │   ├── frontend.py          # ビルド済みフロントの配信
 │   ├── resident.py          # 状態の保存・復元、演出の自動解除
+│   ├── admin_auth.py        # 書き込み系 API の管理トークン
 │   ├── requirements.txt     # 依存パッケージ (バージョン固定)
 │   ├── draw_config.py       # 自動強制抽選のパラメータ設定
 │   ├── roulette/            # 抽選ルーレットモジュール
@@ -137,7 +138,7 @@ npm start
 1つのコンテナで、API・WebSocket・ビルド済みフロントを、同じポート (`8000`) で配信します。
 
 > **LAN 内だけで使う前提です。ルーターのポート開放はしないでください。**
-> 認証がないため、インターネットに公開すると誰でも抽選やリセットができてしまいます。
+> 管理トークン (下記) は LAN 内向けの簡易な保護です。通信は暗号化されないので、インターネットに公開してはいけません。
 
 ### 初回セットアップ (ミニPC)
 
@@ -220,8 +221,23 @@ docker compose start
 | `SPIN_TIMEOUT_SEC` | `15` | 演出中 (`spinning`) がこの秒数続いたら結果表示に進める。`0` で無効 |
 | `PERSIST_STATE` | `1` | 状態を `./data/state.json` に保存する。`0` で無効 |
 | `ENABLE_DOCS` | `0` | `/docs` (Swagger UI) を出す |
+| `ADMIN_TOKEN` | (空) | 管理トークン。設定すると、書き込み系の API に必要になる (下記)。空なら保護しない |
 
-ローカル起動 (`start.bat`・手動起動) でも、同じ環境変数 (`SPIN_TIMEOUT_SEC`・`PERSIST_STATE`・`ENABLE_DOCS`) と、`STATE_FILE` (保存先)・`FRONTEND_DIR` (ビルド済みフロントの場所) が使えます。ローカルでは `/docs` は既定で表示されます。
+ローカル起動 (`start.bat`・手動起動) でも、同じ環境変数 (`SPIN_TIMEOUT_SEC`・`PERSIST_STATE`・`ENABLE_DOCS`・`ADMIN_TOKEN`) と、`STATE_FILE` (保存先)・`FRONTEND_DIR` (ビルド済みフロントの場所) が使えます。ローカルでは `/docs` は既定で表示されます。
+
+### 管理トークン (書き込み系 API の保護)
+
+家のネットワークに他の人の端末がつながる可能性があるときは、`.env` に `ADMIN_TOKEN` を設定してください。
+
+```bash
+openssl rand -hex 16      # 出てきた文字列を .env の ADMIN_TOKEN= に書く
+docker compose up -d      # 設定を反映
+```
+
+- 抽選・設定変更・リセット・履歴削除など (POST / DELETE) に、トークンが必要になります。
+- 管理画面を開くと「管理トークン」欄が出るので、1回入力すればそのブラウザに保存されます。
+- 次のものは、トークンなしのまま使えます: 状態の取得 (`GET /state`)、WebSocket (`/ws`)、画面、**OBS のビュワー** (演出完了の通知 `POST /presentation_complete` を含む)。
+- トークンは `.env` にだけ書き、コミットしないでください。
 
 ### セキュリティについて
 

@@ -20,6 +20,8 @@ services:
       SPIN_TIMEOUT_SEC: "${SPIN_TIMEOUT_SEC:-15}"
       PERSIST_STATE: "${PERSIST_STATE:-1}"
       ENABLE_DOCS: "${ENABLE_DOCS:-0}"
+      # 設定すると、書き込み系 API (抽選・設定・リセットなど) に管理トークンが必要になる
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
     volumes:
       - ./data:/data
     read_only: true
