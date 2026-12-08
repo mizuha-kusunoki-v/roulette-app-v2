@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchState, resetState } from "./api/client";
+import { useStateSocket } from "./hooks/useStateSocket";
 import { RouletteResult, RouletteState } from "./types";
 import { DrawSettings } from "./components/DrawSettings";
 import { DuplicatePairs } from "./components/DuplicatePairs";
@@ -21,20 +22,19 @@ const AdminApp = () => {
   };
 
   useEffect(() => {
-    reload();
+    // サーバーが落ちていても、WebSocket の再接続で状態が届くので、ここでは失敗を無視する
+    reload().catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const ws = new WebSocket("ws://127.0.0.1:8000/ws");
-
-    ws.onmessage = (e) => {
-      const incoming = JSON.parse(e.data) as RouletteState;
+  const connected = useStateSocket({
+    onState: (incoming) => {
       setState(incoming);
       setResult(incoming.result);
-    };
-
-    return () => ws.close();
-  }, []);
+    },
+    onReconnect: () => {
+      reload().catch(() => {});
+    },
+  });
 
   const handleReset = async () => {
     if (state?.phase === "spinning") return;
@@ -49,6 +49,9 @@ const AdminApp = () => {
   return (
     <div>
       <h1>Roulette Admin</h1>
+      {!connected && (
+        <p style={{ color: "#c00" }}>サーバーとの接続が切れています。再接続しています…</p>
+      )}
 
       <OrganizerSettings
         organizerMode={state.organizer_mode}
