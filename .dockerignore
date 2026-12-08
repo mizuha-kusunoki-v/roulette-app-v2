@@ -1,0 +1,21 @@
+# ビルドに不要なもの・秘密情報・実行時データをイメージに入れない
+.git
+.claude
+.env
+.env.*
+data
+**/data
+**/*.db
+**/*.sqlite3
+**/*.log
+
+# Node
+**/node_modules
+vtuber-roulette/build
+
+# Python
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
