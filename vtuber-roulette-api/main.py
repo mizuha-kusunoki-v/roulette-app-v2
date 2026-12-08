@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from frontend import mount_frontend
+from resident import lifespan, save_after_write
 from roulette.router import router as roulette_router
 from restriction.router import router as restriction_router
 
@@ -20,6 +21,8 @@ def _env_flag(name: str, default: bool) -> bool:
 _docs_enabled = _env_flag("ENABLE_DOCS", True)
 
 app = FastAPI(
+    # 起動時の状態の復元、spinning の自動解除、定期保存 (resident.py)
+    lifespan=lifespan,
     docs_url="/docs" if _docs_enabled else None,
     redoc_url="/redoc" if _docs_enabled else None,
     openapi_url="/openapi.json" if _docs_enabled else None,
@@ -34,6 +37,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 書き込み系の API のあと、状態を data/state.json に保存する
+app.middleware("http")(save_after_write)
 
 app.include_router(roulette_router)
 app.include_router(restriction_router)
