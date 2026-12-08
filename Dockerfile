@@ -4,7 +4,8 @@
 # 1つのコンテナで、FastAPI が API・WebSocket・ビルド済みフロントを同じポートで配信する。
 
 # ── 1. フロントのビルド ──────────────────────────────────────────────────────
-FROM node:22-bookworm-slim AS frontend
+# package-lock.json は npm 11 (Node 24) で作っている。npm 10 だと npm ci が食い違いエラーになる
+FROM node:24-bookworm-slim AS frontend
 WORKDIR /src
 COPY vtuber-roulette/package.json vtuber-roulette/package-lock.json ./
 RUN npm ci --no-audit --no-fund
